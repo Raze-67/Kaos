@@ -1,0 +1,6 @@
+{
+  "name": "كاوس - Kaos",
+  "description": "لعبة باتل رويال تعليمية تنافسية في جزر معيارية تجمع بين القتال والتعلّم عبر اللعب",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

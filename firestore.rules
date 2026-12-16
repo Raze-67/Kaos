@@ -1,0 +1,172 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidCharacterId(charId) {
+      return charId in ['inventor', 'falcon', 'guardian', 'shadow', 'sage'];
+    }
+
+    function isValidPlayerProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 30 &&
+             isValidCharacterId(data.selectedCharacterId) &&
+             data.nevesSkinUnlocked is bool &&
+             data.goldenCharacters is list && data.goldenCharacters.size() <= 5 &&
+             (data.goldenCharacters.size() == 0 || data.goldenCharacters[0] is string) &&
+             data.totalWins is int && data.totalWins >= 0 && data.totalWins <= 100000 &&
+             data.totalCorrectAnswers is int && data.totalCorrectAnswers >= 0 && data.totalCorrectAnswers <= 1000000 &&
+             data.totalMatches is int && data.totalMatches >= 0 && data.totalMatches <= 100000 &&
+             data.totalEliminations is int && data.totalEliminations >= 0 && data.totalEliminations <= 1000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoom(data) {
+      return data.roomCode is string && data.roomCode.size() >= 3 && data.roomCode.size() <= 20 &&
+             data.roomCode.matches('^[A-Z0-9\\-]+$') &&
+             data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 2 && data.hostName.size() <= 30 &&
+             data.status in ['waiting', 'playing', 'finished'] &&
+             data.subjects is list && data.subjects.size() >= 1 && data.subjects.size() <= 8 &&
+             data.subjects[0] is string &&
+             data.term in ['الترم الأول', 'الترم الثاني'] &&
+             data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 12 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 12 &&
+             data.memberUids[0] is string &&
+             data.memberProfiles is list && data.memberProfiles.size() >= 1 && data.memberProfiles.size() <= 12 &&
+             data.memberProfiles[0] is string &&
+             (!('winnerName' in data) || (data.winnerName is string && data.winnerName.size() >= 1 && data.winnerName.size() <= 30)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.playerName is string && data.playerName.size() >= 2 && data.playerName.size() <= 30 &&
+             data.message is string && data.message.size() >= 5 && data.message.size() <= 140 &&
+             data.type == 'neves_skin' &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /players/{userId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'selectedCharacterId', 'nevesSkinUnlocked',
+                         'goldenCharacters', 'totalWins', 'totalCorrectAnswers', 'totalMatches',
+                         'totalEliminations', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'selectedCharacterId', 'nevesSkinUnlocked',
+                         'goldenCharacters', 'totalWins', 'totalCorrectAnswers', 'totalMatches',
+                         'totalEliminations', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPlayerProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidPlayerProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'selectedCharacterId', 'nevesSkinUnlocked',
+                         'goldenCharacters', 'totalWins', 'totalCorrectAnswers', 'totalMatches',
+                         'totalEliminations', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId);
+      allow list: if isSignedIn() &&
+                     (resource.data.status == 'waiting' || request.auth.uid in resource.data.memberUids);
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       incoming().hostId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().status == 'waiting' &&
+                       incoming().keys().hasAll([
+                         'roomCode', 'hostId', 'hostName', 'status', 'subjects', 'term',
+                         'maxPlayers', 'memberUids', 'memberProfiles', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'roomCode', 'hostId', 'hostName', 'status', 'subjects', 'term',
+                         'maxPlayers', 'memberUids', 'memberProfiles', 'winnerName', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidRoom(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       isValidRoom(incoming()) &&
+                       existing().status != 'finished' &&
+                       incoming().roomCode == existing().roomCode &&
+                       incoming().hostId == existing().hostId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           existing().hostId == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'subjects', 'term', 'maxPlayers', 'winnerName', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           existing().status == 'waiting' &&
+                           (request.auth.uid in incoming().memberUids || request.auth.uid in existing().memberUids) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'memberUids', 'memberProfiles', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           existing().status == 'playing' &&
+                           request.auth.uid in existing().memberUids &&
+                           incoming().status == 'finished' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'winnerName', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(roomId) && existing().hostId == request.auth.uid;
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isSignedIn() && isValidId(announcementId);
+      allow list: if isSignedIn() && resource.data.type == 'neves_skin';
+
+      allow create: if isSignedIn() &&
+                       isValidId(announcementId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'playerName', 'message', 'type', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'playerName', 'message', 'type', 'createdAt']) &&
+                       isValidAnnouncement(incoming());
+
+      allow update, delete: if false;
+    }
+  }
+}

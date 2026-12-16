@@ -1,0 +1,193 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Player account progression, selected hero, unlocked skins, and match stats.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated user UID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player chosen display name in KAOS."
+        },
+        "selectedCharacterId": {
+          "type": "string",
+          "enum": ["inventor", "falcon", "guardian", "shadow", "sage"],
+          "description": "Active playable character ID."
+        },
+        "nevesSkinUnlocked": {
+          "type": "boolean",
+          "description": "Whether the legendary Neves Skin has been unlocked via chest luck."
+        },
+        "goldenCharacters": {
+          "type": "array",
+          "description": "List of character IDs with Golden Skin unlocked."
+        },
+        "totalWins": {
+          "type": "integer",
+          "description": "Total Battle Royale victories (2+ unlocks Thor's Hammer)."
+        },
+        "totalCorrectAnswers": {
+          "type": "integer",
+          "description": "Total correct educational quiz answers across matches."
+        },
+        "totalMatches": {
+          "type": "integer",
+          "description": "Total matches played."
+        },
+        "totalEliminations": {
+          "type": "integer",
+          "description": "Total opponent eliminations."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "selectedCharacterId",
+        "nevesSkinUnlocked",
+        "goldenCharacters",
+        "totalWins",
+        "totalCorrectAnswers",
+        "totalMatches",
+        "totalEliminations",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchRoom": {
+      "title": "MatchRoom",
+      "description": "Multiplayer lobby room with host-selected educational subjects, term, and player roster.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "description": "Short alphanumeric room code."
+        },
+        "hostId": {
+          "type": "string",
+          "description": "UID of the room host who controls settings and starts the match."
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Display name of the room host."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "playing", "finished"],
+          "description": "Lifecycle status of the room."
+        },
+        "subjects": {
+          "type": "array",
+          "description": "Selected academic subjects for match quizzes."
+        },
+        "term": {
+          "type": "string",
+          "enum": ["الترم الأول", "الترم الثاني"],
+          "description": "Selected academic term."
+        },
+        "maxPlayers": {
+          "type": "integer",
+          "description": "Maximum players allowed in the room (2 to 12)."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list of joined player UIDs."
+        },
+        "memberProfiles": {
+          "type": "array",
+          "description": "Serialized summaries of joined players."
+        },
+        "winnerName": {
+          "type": "string",
+          "description": "Winner display name when match finishes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": [
+        "roomCode",
+        "hostId",
+        "hostName",
+        "status",
+        "subjects",
+        "term",
+        "maxPlayers",
+        "memberUids",
+        "memberProfiles",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NevesAnnouncement": {
+      "title": "NevesAnnouncement",
+      "description": "Global server banner announcing when a player unlocks the legendary Neves Skin.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the player who unlocked the skin."
+        },
+        "playerName": {
+          "type": "string",
+          "description": "Display name of the lucky player."
+        },
+        "message": {
+          "type": "string",
+          "description": "Formatted Arabic announcement banner."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["neves_skin"],
+          "description": "Announcement category."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "playerName",
+        "message",
+        "type",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/players/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Authenticated player profile, hero selection, skin unlocks, and cumulative statistics."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/MatchRoom" },
+      "description": "Multiplayer game lobbies managed by a host with academic subject and term configuration."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/NevesAnnouncement" },
+      "description": "Server-wide celebration feed for legendary Neves Skin chest drops."
+    }
+  }
+}
